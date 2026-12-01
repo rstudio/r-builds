@@ -1,7 +1,7 @@
 # r-builds
 
 This repository orchestrates tools to produce R binaries. The binaries are available as a
-community resource, **they are not professionally supported by Posit**. 
+community resource, **they are not professionally supported by Posit**.
 The R language is open source, please see the official documentation at https://www.r-project.org/.
 
 These binaries are not a replacement to existing binary distributions for R.
@@ -25,7 +25,7 @@ R binaries are built for the following Linux operating systems:
 - Red Hat Enterprise Linux 7, 8, 9, 10
 - openSUSE 15.6, 16.0
 - SUSE Linux Enterprise 15 SP6
-- Fedora 43, 44
+- Fedora 43, 44, 45
 
 Operating systems are supported until their vendor end-of-support dates, which
 can be found on the [Posit Platform Support](https://posit.co/about/platform-support/)
@@ -49,7 +49,7 @@ anywhere instead of installed system-wide.
 ## Supported R Versions
 
 R binaries are primarily supported for the current R version and previous four minor versions of R.
-Older R versions down to R 3.0.0 are also built when possible, but support for older R versions is best effort and not guaranteed. 
+Older R versions down to R 3.0.0 are also built when possible, but support for older R versions is best effort and not guaranteed.
 
 R versions 4.0.0 through 4.3.3 have been patched for [CVE-2024-27322](https://nvd.nist.gov/vuln/detail/cve-2024-27322). See [#218](https://github.com/rstudio/r-builds/issues/218) for more details.
 
@@ -134,7 +134,7 @@ sudo dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noa
 > On RHEL 9, you may also need to enable the CodeReady Linux Builder repository:
 > ```bash
 > sudo subscription-manager repos --enable codeready-builder-for-rhel-9-$(arch)-rpms
-> 
+>
 > # If running RHEL 9 in a public cloud, such as Amazon EC2, enable the CodeReady
 > # Linux Builder repository from Red Hat Update Infrastructure (RHUI) instead
 > sudo dnf install dnf-plugins-core
@@ -186,6 +186,10 @@ curl -O https://cdn.posit.co/r/fedora-43/pkgs/R-${R_VERSION}-1-1.$(arch).rpm
 
 # Fedora 44
 curl -O https://cdn.posit.co/r/fedora-44/pkgs/R-${R_VERSION}-1-1.$(arch).rpm
+```
+
+# Fedora 45
+curl -O https://cdn.posit.co/r/fedora-45/pkgs/R-${R_VERSION}-1-1.$(arch).rpm
 ```
 
 Then install the package:
@@ -481,7 +485,7 @@ To ensure that R is available on the system path, create symbolic links to
 the version of R that you installed:
 
 ```bash
-sudo ln -s /opt/R/${R_VERSION}/bin/R /usr/local/bin/R 
+sudo ln -s /opt/R/${R_VERSION}/bin/R /usr/local/bin/R
 sudo ln -s /opt/R/${R_VERSION}/bin/Rscript /usr/local/bin/Rscript
 ```
 
@@ -600,7 +604,7 @@ Create a `builder/Dockerfile.platform-version` (where `platform-version` is `ubu
 
 ### Packaging script
 
-Create a `builder/package.platform-version` script (where `platform-version` is `ubuntu-2204` or `centos-7`, etc.). 
+Create a `builder/package.platform-version` script (where `platform-version` is `ubuntu-2204` or `centos-7`, etc.).
 
 ### docker-compose.yml
 
