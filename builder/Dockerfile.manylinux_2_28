@@ -73,27 +73,35 @@ RUN chmod 0777 /opt
 #   - It includes security fixes over 2.13.x.
 #
 # The built library is installed to /usr/lib64, overwriting the system copy,
-# so delocate_r.py will bundle it automatically.
+# so delocate_r.py will bundle it automatically. rpm still reports the path as
+# owned by the system fontconfig package, so we record the source-built version
+# in /usr/share/r-builds/source-built.json for generate_sbom.py to use instead.
 #
 # On base images with fontconfig >= 2.14 (e.g. Rocky 9+), this step can be
 # removed -- the system fontconfig is new enough.
 ENV FONTCONFIG_MIN_VERSION=2.14
+ARG FONTCONFIG_VERSION=2.15.0
+ARG FONTCONFIG_URL=https://www.freedesktop.org/software/fontconfig/release/fontconfig-${FONTCONFIG_VERSION}.tar.gz
 RUN FC_VERSION=$(rpm -q --qf '%{VERSION}' fontconfig 2>/dev/null || echo "0") && \
     if printf '%s\n%s\n' "$FONTCONFIG_MIN_VERSION" "$FC_VERSION" | sort -V | head -1 | grep -qx "$FONTCONFIG_MIN_VERSION"; then \
       echo "System fontconfig $FC_VERSION >= $FONTCONFIG_MIN_VERSION, skipping source build"; \
     else \
-      echo "System fontconfig $FC_VERSION < $FONTCONFIG_MIN_VERSION, building 2.15.0 from source" && \
+      echo "System fontconfig $FC_VERSION < $FONTCONFIG_MIN_VERSION, building $FONTCONFIG_VERSION from source" && \
       dnf -y install freetype-devel expat-devel gperf && \
-      curl -fsSL -o fontconfig-2.15.0.tar.gz \
-        "https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.gz" && \
-      tar xzf fontconfig-2.15.0.tar.gz && \
-      cd fontconfig-2.15.0 && \
+      curl -fsSL -o "fontconfig-${FONTCONFIG_VERSION}.tar.gz" "$FONTCONFIG_URL" && \
+      tar xzf "fontconfig-${FONTCONFIG_VERSION}.tar.gz" && \
+      cd "fontconfig-${FONTCONFIG_VERSION}" && \
       ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var \
         --disable-docs --disable-static && \
       make -j"$(nproc)" && \
       make install && \
       ldconfig && \
-      cd .. && rm -rf fontconfig-2.15.0 fontconfig-2.15.0.tar.gz; \
+      mkdir -p /usr/share/r-builds && \
+      printf '{"fontconfig": {"version": "%s", "download_url": "%s", "files": ["%s"]}}\n' \
+        "$FONTCONFIG_VERSION" "$FONTCONFIG_URL" \
+        "$(readlink -f /usr/lib64/libfontconfig.so.1)" \
+        > /usr/share/r-builds/source-built.json && \
+      cd .. && rm -rf "fontconfig-${FONTCONFIG_VERSION}" "fontconfig-${FONTCONFIG_VERSION}.tar.gz"; \
     fi
 
 # Configure flags matching centos-8.

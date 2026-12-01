@@ -5,6 +5,11 @@ Reads the delocate manifest (written by delocate_r.py) to map bundled libraries
 back to their source system packages (RPM or APK), and produces a CycloneDX
 SBOM at lib/R/sbom.cdx.json.
 
+Libraries built from source in the Docker image (overwriting files owned by a
+system package) are listed in SOURCE_BUILT_MANIFEST. Those entries take
+priority over the package manager, which only knows who owns a path, not
+whether the file still matches the package.
+
 Uses only Python stdlib -- no external SBOM tools needed.
 
 Usage: generate_sbom.py <r-install-path> <r-version> <os-identifier>
@@ -20,6 +25,10 @@ import sys
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+# Written by the Dockerfile for each library built from source. Format:
+#   {"<name>": {"version": "...", "download_url": "...", "files": ["/usr/lib64/..."]}}
+SOURCE_BUILT_MANIFEST = "/usr/share/r-builds/source-built.json"
 
 
 def detect_pkg_manager() -> str:
@@ -44,6 +53,48 @@ def query_rpm(sys_path: str) -> tuple[str, str, str] | None:
     if len(parts) != 3:
         return None
     return parts[0], parts[1], parts[2]
+
+
+def rpm_file_modified(sys_path: str) -> bool:
+    """Return True if rpm reports that the file's checksum differs from the package."""
+    result = subprocess.run(
+        ["rpm", "-Vf", sys_path], capture_output=True, text=True,
+    )
+    real_path = os.path.realpath(sys_path)
+    for line in result.stdout.splitlines():
+        # Lines look like "S.5....T.    /usr/lib64/libfoo.so.1.2.3"
+        fields = line.split()
+        if len(fields) >= 2 and fields[-1] == real_path and "5" in fields[0]:
+            return True
+    return False
+
+
+def load_source_built(path: str | None = None) -> dict[str, dict]:
+    """Map the real path of each source-built file to its component info."""
+    if path is None:
+        path = SOURCE_BUILT_MANIFEST
+    try:
+        with open(path) as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}
+    by_path: dict[str, dict] = {}
+    for name, info in data.items():
+        for file in info.get("files", []):
+            by_path[os.path.realpath(file)] = {
+                "name": name,
+                "version": info["version"],
+                "download_url": info.get("download_url"),
+            }
+    return by_path
+
+
+def purl_for_generic(name: str, version: str, download_url: str | None) -> str:
+    """Generate a package URL for a library built from upstream source."""
+    purl = f"pkg:generic/{name}@{version}"
+    if download_url:
+        purl += f"?download_url={download_url}"
+    return purl
 
 
 def query_apk(sys_path: str) -> tuple[str, str] | None:
@@ -122,13 +173,26 @@ def main() -> None:
 
     pkg_mgr = detect_pkg_manager()
     base_image = detect_base_image()
+    source_built = load_source_built()
 
     # Group bundled files by source package (deduplicate)
     components: dict[str, dict] = {}
     for bundled_name, sys_path in manifest.items():
         if sys_path == "unknown" or not os.path.isfile(sys_path):
             continue
-        if pkg_mgr == "rpm":
+        src = source_built.get(os.path.realpath(sys_path))
+        if src is not None:
+            pkg_name = src["name"]
+            if pkg_name not in components:
+                components[pkg_name] = {
+                    "version": src["version"],
+                    "purl": purl_for_generic(
+                        pkg_name, src["version"], src["download_url"]
+                    ),
+                    "files": [],
+                }
+            components[pkg_name]["files"].append(bundled_name)
+        elif pkg_mgr == "rpm":
             info = query_rpm(sys_path)
             if info is None:
                 continue
@@ -138,8 +202,16 @@ def main() -> None:
                     "version": pkg_version,
                     "purl": purl_for_rpm(pkg_name, pkg_version, pkg_arch),
                     "files": [],
+                    "modified": [],
                 }
             components[pkg_name]["files"].append(bundled_name)
+            if rpm_file_modified(sys_path):
+                print(
+                    f"  WARNING: {sys_path} differs from RPM {pkg_name}-{pkg_version}; "
+                    f"add it to {SOURCE_BUILT_MANIFEST} if it was built from source",
+                    file=sys.stderr,
+                )
+                components[pkg_name]["modified"].append(bundled_name)
         elif pkg_mgr == "apk":
             info = query_apk(sys_path)
             if info is None:
@@ -176,17 +248,23 @@ def main() -> None:
     }
 
     for pkg_name, info in sorted(components.items()):
+        properties = [
+            {
+                "name": "posit:bundled-files",
+                "value": ", ".join(sorted(info["files"])),
+            },
+        ]
+        if info.get("modified"):
+            properties.append({
+                "name": "posit:modified-from-package",
+                "value": ", ".join(sorted(info["modified"])),
+            })
         sbom["components"].append({
             "type": "library",
             "name": pkg_name,
             "version": info["version"],
             "purl": info["purl"],
-            "properties": [
-                {
-                    "name": "posit:bundled-files",
-                    "value": ", ".join(sorted(info["files"])),
-                },
-            ],
+            "properties": properties,
         })
 
     with open(sbom_path, "w") as f:
