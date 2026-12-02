@@ -39,17 +39,33 @@ def make_manifest(tmp_path: Path) -> Path:
     return tmp_path
 
 
-def run_generate_sbom(r_path: Path, pkg_results: dict) -> dict:
-    """Run generate_sbom.main() with mocked system calls and return the SBOM."""
+def run_generate_sbom(
+    r_path: Path,
+    pkg_results: dict,
+    source_built_manifest: Path | None = None,
+    modified: set[str] = frozenset(),
+) -> dict:
+    """Run generate_sbom.main() with mocked system calls and return the SBOM.
+
+    `modified` holds basenames of system files that rpm -V reports as changed.
+    """
 
     def mock_query_rpm(sys_path: str):
         basename = Path(sys_path).name
         return pkg_results.get(basename)
 
+    def mock_rpm_file_modified(sys_path: str):
+        return Path(sys_path).name in modified
+
+    if source_built_manifest is None:
+        source_built_manifest = r_path / "no-source-built.json"
+
     with (
         mock.patch.object(generate_sbom, "detect_pkg_manager", return_value="rpm"),
         mock.patch.object(generate_sbom, "detect_base_image", return_value="Rocky Linux release 9.5"),
         mock.patch.object(generate_sbom, "query_rpm", side_effect=mock_query_rpm),
+        mock.patch.object(generate_sbom, "rpm_file_modified", side_effect=mock_rpm_file_modified),
+        mock.patch.object(generate_sbom, "SOURCE_BUILT_MANIFEST", str(source_built_manifest)),
         mock.patch("sys.argv", ["generate_sbom.py", str(r_path), "4.5.0", "manylinux_2_34"]),
     ):
         generate_sbom.main()
@@ -158,12 +174,87 @@ class TestSBOMUnknownPaths:
         with (
             mock.patch.object(generate_sbom, "detect_pkg_manager", return_value="rpm"),
             mock.patch.object(generate_sbom, "detect_base_image", return_value="test"),
+            mock.patch.object(generate_sbom, "SOURCE_BUILT_MANIFEST", str(tmp_path / "none.json")),
             mock.patch("sys.argv", ["generate_sbom.py", str(tmp_path), "4.5.0", "test"]),
         ):
             generate_sbom.main()
 
         sbom = json.loads((tmp_path / "lib" / "R" / "sbom.cdx.json").read_text())
         assert len(sbom["components"]) == 0
+
+
+class TestSBOMSourceBuilt:
+    """Libraries built from source should not be reported as the RPM version."""
+
+    def test_source_built_overrides_rpm(self, tmp_path):
+        r_path = make_manifest(tmp_path)
+        sys_lib = tmp_path / "fake_sys_libs" / "libfoo.so.1.2.3"
+        # Point at the library through a symlink, like libfoo.so.1 -> libfoo.so.1.2.3
+        link = tmp_path / "fake_sys_libs" / "libfoo.so.1"
+        link.symlink_to(sys_lib.name)
+        source_built = tmp_path / "source-built.json"
+        source_built.write_text(json.dumps({
+            "foo": {
+                "version": "9.9.9",
+                "download_url": "https://example.com/foo-9.9.9.tar.gz",
+                "files": [str(link)],
+            },
+        }))
+        pkg_results = {
+            "libfoo.so.1.2.3": ("foo-libs", "1.2.3-1.el9", "x86_64"),
+            "libbar.so.2.0.0": ("bar", "2.0.0-3.el9", "x86_64"),
+        }
+        sbom = run_generate_sbom(
+            r_path, pkg_results, source_built, modified={"libfoo.so.1.2.3"},
+        )
+        comps = {c["name"]: c for c in sbom["components"]}
+        assert set(comps) == {"foo", "bar"}
+        assert comps["foo"]["version"] == "9.9.9"
+        assert comps["foo"]["purl"] == (
+            "pkg:generic/foo@9.9.9?download_url=https://example.com/foo-9.9.9.tar.gz"
+        )
+        props = {p["name"]: p["value"] for p in comps["foo"]["properties"]}
+        assert props["posit:bundled-files"] == "libfoo-abcd1234.so.1.2.3"
+        assert "posit:modified-from-package" not in props
+        assert comps["bar"]["purl"].startswith("pkg:rpm/")
+
+    def test_modified_file_without_entry_is_flagged(self, tmp_path, capsys):
+        r_path = make_manifest(tmp_path)
+        pkg_results = {
+            "libfoo.so.1.2.3": ("foo-libs", "1.2.3-1.el9", "x86_64"),
+            "libbar.so.2.0.0": ("bar", "2.0.0-3.el9", "x86_64"),
+        }
+        sbom = run_generate_sbom(r_path, pkg_results, modified={"libfoo.so.1.2.3"})
+        comps = {c["name"]: c for c in sbom["components"]}
+        props = {p["name"]: p["value"] for p in comps["foo-libs"]["properties"]}
+        assert props["posit:modified-from-package"] == "libfoo-abcd1234.so.1.2.3"
+        bar_props = {p["name"] for p in comps["bar"]["properties"]}
+        assert "posit:modified-from-package" not in bar_props
+        assert "WARNING" in capsys.readouterr().err
+
+
+class TestRpmFileModified:
+    """Parsing of rpm -Vf output."""
+
+    def _run(self, stdout, path):
+        result = mock.Mock(stdout=stdout, returncode=1)
+        with mock.patch("subprocess.run", return_value=result):
+            return generate_sbom.rpm_file_modified(path)
+
+    def test_checksum_changed(self):
+        out = "S.5....T.    /usr/lib64/libfoo.so.1.2.3\n"
+        assert self._run(out, "/usr/lib64/libfoo.so.1.2.3")
+
+    def test_only_mtime_changed(self):
+        out = ".......T.    /usr/lib64/libfoo.so.1.2.3\n"
+        assert not self._run(out, "/usr/lib64/libfoo.so.1.2.3")
+
+    def test_other_file_changed(self):
+        out = "S.5....T.  c /etc/foo.conf\n"
+        assert not self._run(out, "/usr/lib64/libfoo.so.1.2.3")
+
+    def test_no_output(self):
+        assert not self._run("", "/usr/lib64/libfoo.so.1.2.3")
 
 
 # ── CycloneDX schema validation ─────────────────────────────────────────────
@@ -207,6 +298,7 @@ class TestCycloneDXSchema:
         with (
             mock.patch.object(generate_sbom, "detect_pkg_manager", return_value="rpm"),
             mock.patch.object(generate_sbom, "detect_base_image", return_value="test"),
+            mock.patch.object(generate_sbom, "SOURCE_BUILT_MANIFEST", str(tmp_path / "none.json")),
             mock.patch("sys.argv", ["generate_sbom.py", str(tmp_path), "4.5.0", "test"]),
         ):
             generate_sbom.main()
