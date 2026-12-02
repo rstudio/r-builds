@@ -50,6 +50,8 @@ Each portable R build includes a [CycloneDX](https://cyclonedx.org/) 1.5 SBOM at
 
 The SBOM is generated during the build by `generate_sbom.py`, which reads an intermediate delocate manifest (written by `delocate_r.py` during library bundling) and queries the build system's package manager (RPM or APK) to trace each bundled library back to its source package. Each component includes a [Package URL (purl)](https://github.com/package-url/purl-spec) for programmatic identification. The intermediate manifest is removed after SBOM generation and is not included in the final package.
 
+If a Dockerfile builds a library from source and installs it over the system copy, the package manager reports the wrong version. Record such libraries in `/usr/share/r-builds/source-built.json`, and `generate_sbom.py` will use that version instead. See fontconfig in `Dockerfile.manylinux_2_28` for an example.
+
 ## Current builds
 
 | Platform | Base image | libc | Compatible distros |
