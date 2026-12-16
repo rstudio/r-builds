@@ -13,7 +13,7 @@ RUN set -x \
      libreadline-dev libtcl8.6 libtiff-dev libtirpc-dev libtk8.6 \
      libx11-dev libxt-dev make tcl8.6-dev texinfo tk8.6-dev \
      unzip wget xvfb zlib1g-dev \
-  && apt-get build-dep -y r-base || true
+  && apt-get build-dep -y r-base
 
 RUN chmod 0777 /opt
 
