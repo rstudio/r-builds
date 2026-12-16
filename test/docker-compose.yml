@@ -44,17 +44,6 @@ services:
     volumes:
       - ../:/r-builds
     platform: ${PLATFORM_ARCH}
-  centos-7:
-    image: centos:centos7
-    command: |
-      /bin/bash -c 'sed -i -e "s|#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g" /etc/yum.repos.d/* &&
-      /r-builds/test/test-yum.sh'
-    environment:
-      - OS_IDENTIFIER=centos-7
-      - R_VERSION=${R_VERSION}
-    volumes:
-      - ../:/r-builds
-    platform: ${PLATFORM_ARCH}
   centos-8:
     image: rockylinux:8
     command: /r-builds/test/test-yum.sh

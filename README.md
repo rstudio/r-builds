@@ -21,8 +21,7 @@ R binaries are built for the following Linux operating systems:
 
 - Ubuntu 20.04, 22.04, 24.04, 26.04
 - Debian 13
-- CentOS 7
-- Red Hat Enterprise Linux 7, 8, 9, 10
+- Red Hat Enterprise Linux 8, 9, 10
 - openSUSE 15.6, 16.0
 - SUSE Linux Enterprise 15 SP6
 - Fedora 43, 44, 45
@@ -104,15 +103,12 @@ Then install the package:
 sudo apt-get install ./r-${R_VERSION}_1_$(dpkg --print-architecture).deb
 ```
 
-#### RHEL/CentOS Linux
+#### RHEL, Rocky Linux, and AlmaLinux
 
 Enable the [Extra Packages for Enterprise Linux](https://fedoraproject.org/wiki/EPEL)
-repository (RHEL/CentOS 7 and RHEL 9 only):
+repository on RHEL 9, Rocky Linux 9, or AlmaLinux 9.
 
 ```bash
-# CentOS / RHEL 7
-sudo yum install https://dl.fedoraproject.org/pub/epel/epel-release-latest-7.noarch.rpm
-
 # Rocky Linux 9 / AlmaLinux 9
 sudo dnf install dnf-plugins-core
 sudo dnf config-manager --set-enabled crb
@@ -121,16 +117,6 @@ sudo dnf install epel-release
 # RHEL 9
 sudo dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noarch.rpm
 ```
-
-> On RHEL 7, you may also need to enable the Optional repository:
-> ```bash
-> sudo subscription-manager repos --enable "rhel-*-optional-rpms"
->
-> # If running RHEL 7 in a public cloud, such as Amazon EC2, enable the
-> # Optional repository from Red Hat Update Infrastructure (RHUI) instead
-> sudo yum install yum-utils
-> sudo yum-config-manager --enable "rhel-*-optional-rpms"
-> ```
 
 > On RHEL 9, you may also need to enable the CodeReady Linux Builder repository:
 > ```bash
@@ -144,9 +130,6 @@ sudo dnf install https://dl.fedoraproject.org/pub/epel/epel-release-latest-9.noa
 
 Download the rpm package:
 ```bash
-# CentOS / RHEL 7
-curl -O https://cdn.posit.co/r/centos-7/pkgs/R-${R_VERSION}-1-1.$(arch).rpm
-
 # RHEL 8 / Rocky Linux 8 / AlmaLinux 8
 curl -O https://cdn.posit.co/r/centos-8/pkgs/R-${R_VERSION}-1-1.$(arch).rpm
 
@@ -604,16 +587,16 @@ when the changes have been verified.
 
 ### Dockerfile
 
-Create a `builder/Dockerfile.platform-version` (where `platform-version` is `ubuntu-2204` or `centos-7`, etc.) This file must contain four major tasks:
+Create a `builder/Dockerfile.platform-version`, such as `builder/Dockerfile.rhel-9`.
 
-1. an `OS_IDENTIFIER` env with the `platform-version`.
-2. a step which ensures the R source build dependencies are installed
-3. `COPY` for the packaging script (`builder/package.platform-version`) to `/package.sh`
-4. `COPY` and `ENTRYPOINT` for the `build.sh` file in `builder/`.
+1. Set `OS_IDENTIFIER` to `platform-version`.
+2. Install the R build dependencies.
+3. Copy `builder/package.platform-version` to `/package.sh`.
+4. Copy `builder/build.sh` into the image and set it as the entry point.
 
 ### Packaging script
 
-Create a `builder/package.platform-version` script (where `platform-version` is `ubuntu-2204` or `centos-7`, etc.).
+Create a `builder/package.platform-version` script, such as `builder/package.rhel-9`.
 
 ### docker-compose.yml
 
