@@ -29,6 +29,10 @@ docker run --rm -it -v "$PWD/builder:/builder" -v "$PWD/test:/test" \
 
 See the [Adding a new platform](README.md#adding-a-new-platform) section in README.md.
 
+## Removing a platform
+
+See the [Removing a platform](README.md#removing-a-platform) section in README.md.
+
 ## Adding a patch for an R version
 
 See [builder/patches/README.md](builder/patches/README.md).

@@ -26,7 +26,6 @@ CLOUDSMITH_DISTROS = {
     'ubuntu-2404': 'ubuntu/noble',
     'ubuntu-2604': 'ubuntu/resolute',
     'debian-13': 'debian/trixie',
-    'centos-7': 'el/7',
     'centos-8': 'el/8',
     'rhel-9': 'el/9',
     'rhel-10': 'el/10',

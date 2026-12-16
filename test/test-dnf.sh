@@ -3,15 +3,9 @@ set -ex
 
 SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 
-if command -v dnf > /dev/null 2>&1; then
-    YUM=dnf
-else
-    YUM=yum
-fi
-
 # Install quick install script prerequisites
 if ! command -v curl > /dev/null 2>&1; then
-    $YUM install -y curl
+    dnf install -y curl
 fi
 
 # Run the quick install script. Use a locally built file if present, otherwise from the CDN.
@@ -24,7 +18,7 @@ rpm -qi "R-${R_VERSION}"
 
 "${SCRIPT_DIR}/test-r.sh"
 
-$YUM -y remove "R-${R_VERSION}"
+dnf -y remove "R-${R_VERSION}"
 
 if [ -d "/opt/R/${R_VERSION}" ]; then
     echo "Failed to uninstall completely"
@@ -46,8 +40,8 @@ case "${OS_IDENTIFIER}" in
         # pass the checks below (devel simply absent) while breaking source builds.
         rpm -qp --recommends "${pkg_file}" | grep -q '^flexiblas-devel'
 
-        $YUM -y remove flexiblas-devel > /dev/null 2>&1 || true
-        $YUM install -y --setopt=install_weak_deps=False "${pkg_file}"
+        dnf -y remove flexiblas-devel > /dev/null 2>&1 || true
+        dnf install -y --setopt=install_weak_deps=False "${pkg_file}"
 
         # libflexiblas.so.3 (what R loads) comes from flexiblas-netlib, not the
         # flexiblas front-end, so check the SONAME provider directly.
@@ -67,7 +61,7 @@ case "${OS_IDENTIFIER}" in
         "${R_HOME}/bin/R" --version
         "${R_HOME}/bin/Rscript" -e 'x <- matrix(rnorm(100), 10); stopifnot(is.matrix(crossprod(x))); cat("runtime BLAS OK\n")'
 
-        $YUM -y remove "R-${R_VERSION}"
+        dnf -y remove "R-${R_VERSION}"
         if [ -d "/opt/R/${R_VERSION}" ]; then
             echo "Failed to uninstall completely"
             exit 1

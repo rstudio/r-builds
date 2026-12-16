@@ -69,20 +69,6 @@ services:
     volumes:
       - ./integration/tmp:/tmp/output
     platform: ${PLATFORM_ARCH}
-  centos-7:
-    command: ./build.sh
-    environment:
-      - R_VERSION=${R_VERSION}
-      - R_INSTALL_PATH=${R_INSTALL_PATH:-}
-      - LOCAL_STORE=/tmp/output
-      - PACKAGE_VERSION=${PACKAGE_VERSION}
-    build:
-      context: .
-      dockerfile: Dockerfile.centos-7
-    image: r-builds:centos-7
-    volumes:
-      - ./integration/tmp:/tmp/output
-    platform: ${PLATFORM_ARCH}
   centos-8:
     command: ./build.sh
     environment:
