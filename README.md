@@ -660,12 +660,13 @@ Once you've followed the steps above, submit a pull request.
 
 ## Removing a platform
 
-- Remove the platform from the build matrix configuration and the build and test
-  Compose files. Remove its Dockerfile, package script, platform-specific patches,
-  and README entries.
-- A removal stops builds for new R versions on that platform. See the
-  [CDN availability policy](#supported-platforms) and the
-  [Cloudsmith retention policy](#cloudsmith-publishing) for existing builds.
+- Remove the platform from the `PLATFORMS` variable in the Makefile.
+  Remove its entry in [`get_matrix.py`](get_matrix.py).
+  Remove its services from the build and test Compose files.
+  Remove its Dockerfile, package script, platform-specific patches, and README entries.
+- A removal stops builds for new R versions on that platform.
+  [Existing binaries stay available](#supported-platforms).
+  We never remove [stable Cloudsmith packages](#cloudsmith-publishing).
 - Keep `install.sh` unchanged when removing a platform. The script lets users on
   end-of-life distributions install R versions already built for them.
 - Amazon Linux 2 had no official build support. `install.sh` uses the RHEL 7
