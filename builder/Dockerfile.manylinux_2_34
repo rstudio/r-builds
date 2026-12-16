@@ -2,10 +2,14 @@ FROM rockylinux:9
 
 ENV OS_IDENTIFIER=manylinux_2_34
 
-RUN dnf -y upgrade \
-    && dnf -y install dnf-plugins-core \
+COPY --chmod=755 retry.sh /usr/local/bin/retry
+
+# retry repeats commands that access flaky distro mirrors or download from GitHub.
+# With --refresh, DNF fetches fresh metadata on each attempt to avoid reusing metadata from a failed mirror.
+RUN retry dnf --refresh -y upgrade \
+    && retry dnf --refresh -y install dnf-plugins-core \
     && dnf config-manager --set-enabled crb \
-    && dnf -y install \
+    && retry dnf --refresh -y install \
     autoconf \
     automake \
     bzip2-devel \
@@ -48,8 +52,8 @@ RUN dnf -y upgrade \
 
 # Install nfpm for DEB/RPM packaging
 RUN if [ "$(arch)" == "aarch64" ]; then echo arm64; else echo amd64; fi > /tmp/arch
-RUN curl -LO "https://github.com/goreleaser/nfpm/releases/download/v2.18.1/nfpm_$(cat /tmp/arch).rpm" && \
-    dnf install -y "nfpm_$(cat /tmp/arch).rpm" && \
+RUN retry curl -fLO "https://github.com/goreleaser/nfpm/releases/download/v2.18.1/nfpm_$(cat /tmp/arch).rpm" && \
+    retry dnf --refresh install -y "nfpm_$(cat /tmp/arch).rpm" && \
     rm "nfpm_$(cat /tmp/arch).rpm"
 
 RUN chmod 0777 /opt
@@ -82,7 +86,7 @@ ENV INCLUDE_PCRE2_IN_R_3 yes
 # Install patchelf 0.17.2 (avoid 0.18.0 per known issues)
 RUN if [ "$(arch)" == "aarch64" ]; then PATCHELF_ARCH=aarch64; else PATCHELF_ARCH=x86_64; fi && \
     PATCHELF_VER=0.17.2 && \
-    curl -fsSL -o patchelf.tar.gz "https://github.com/NixOS/patchelf/releases/download/${PATCHELF_VER}/patchelf-${PATCHELF_VER}-${PATCHELF_ARCH}.tar.gz" && \
+    retry curl -fsSL -o patchelf.tar.gz "https://github.com/NixOS/patchelf/releases/download/${PATCHELF_VER}/patchelf-${PATCHELF_VER}-${PATCHELF_ARCH}.tar.gz" && \
     tar -xvf patchelf.tar.gz -C /usr/local && \
     chmod +x /usr/local/bin/patchelf && \
     rm patchelf.tar.gz

@@ -36,28 +36,33 @@ archive_r() {
   tar czf "/tmp/${TARBALL_NAME}" --directory="$dir" "$base" --owner=0 --group=0
 }
 
-fetch_r_source() {
+fetch_r_source() (
+  local url tarball dirname
   echo "Downloading R-${1}"
   if [ -n "${R_TARBALL_URL}" ]; then
     # Custom tarball URL for testing (e.g., R alpha and beta releases)
-    wget -q "${R_TARBALL_URL}" -O /tmp/R-${1}.tar.gz
+    url=${R_TARBALL_URL}
   elif [ "${1}" = devel ]; then
     # Download the daily tarball of R devel
-    wget -q https://cran.r-project.org/src/base-prerelease/R-devel.tar.gz -O /tmp/R-devel.tar.gz
+    url=https://cran.r-project.org/src/base-prerelease/R-devel.tar.gz
   elif [ "${1}" = "next" ]; then
-    wget -q https://cran.r-project.org/src/base-prerelease/R-patched.tar.gz -O /tmp/R-next.tar.gz
+    url=https://cran.r-project.org/src/base-prerelease/R-patched.tar.gz
   else
-    wget -q "${CRAN}/src/base/R-`echo ${1}| awk 'BEGIN {FS="."} {print $1}'`/R-${1}.tar.gz" -O /tmp/R-${1}.tar.gz
+    url="${CRAN}/src/base/R-${1%%.*}/R-${1}.tar.gz"
   fi
+
+  tarball=$(mktemp "/tmp/R-${1}.tar.gz.XXXXXX")
+  trap 'rm -f "$tarball"' EXIT
+  retry wget --tries=1 -q -O "$tarball" "$url" || return $?
+
   echo "Extracting R-${1}"
-  tar xf /tmp/R-${1}.tar.gz -C /tmp
+  tar xf "$tarball" -C /tmp
   # 'next' may contain R-patched/, R-alpha/, etc. make it R-next/
   if [ "${1}" = "next" ]; then
-      dirname=`tar tzvf /tmp/R-next.tar.gz | head -1 | awk '{ print $NF }' | cut -d/ -f1`
-      mv /tmp/${dirname} /tmp/R-next
+      dirname=$(tar tzvf "$tarball" | head -1 | awk '{ print $NF }' | cut -d/ -f1)
+      mv "/tmp/$dirname" /tmp/R-next
   fi
-  rm /tmp/R-${1}.tar.gz
-}
+)
 
 # Apply a patch for this R version if present. Typically for R-devel.
 patch_r() {

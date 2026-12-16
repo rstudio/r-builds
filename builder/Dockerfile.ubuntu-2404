@@ -2,10 +2,14 @@ FROM ubuntu:noble
 
 ENV OS_IDENTIFIER=ubuntu-2404
 
+# retry repeats commands that access flaky distro mirrors or download from GitHub.
+# Each retry runs apt-get update to fetch fresh package lists and avoid reusing
+# lists from a failed mirror.
+COPY --chmod=755 retry.sh /usr/local/bin/retry
+
 RUN set -x \
   && sed -i "s|Types: deb|Types: deb deb-src|g" /etc/apt/sources.list.d/ubuntu.sources \
   && export DEBIAN_FRONTEND=noninteractive \
-  && apt update \
   # For BLAS/LAPACK, select the library-only OpenBLAS package that gets included in the
   # the libopenblas-dev package by default. Usually this is OpenBLAS with pthreads.
   #
@@ -13,11 +17,11 @@ RUN set -x \
   # portable way, via the generic libblas.so provided by the libblas-dev package.
   # This gets installed through the r-base build dependencies. If both libblas-dev and
   # libopenblas-dev are present, R will prefer linking to OpenBLAS.
-  && apt install -y curl libcurl4-openssl-dev libicu-dev libopenblas0-pthread libpcre2-dev libpcre3-dev unzip wget \
-  && apt build-dep -y r-base
+  && retry sh -c 'apt-get update && apt-get install -y curl libcurl4-openssl-dev libicu-dev libopenblas0-pthread libpcre2-dev libpcre3-dev unzip wget' \
+  && retry sh -c 'apt-get update && apt-get build-dep -y r-base'
 
-RUN curl -LO "https://github.com/goreleaser/nfpm/releases/download/v2.18.1/nfpm_$(dpkg --print-architecture).deb" && \
-    apt install -y "./nfpm_$(dpkg --print-architecture).deb" && \
+RUN retry curl -fLO "https://github.com/goreleaser/nfpm/releases/download/v2.18.1/nfpm_$(dpkg --print-architecture).deb" && \
+    apt-get install -y "./nfpm_$(dpkg --print-architecture).deb" && \
     rm "nfpm_$(dpkg --print-architecture).deb"
 
 RUN chmod 0777 /opt

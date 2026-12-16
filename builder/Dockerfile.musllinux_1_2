@@ -2,7 +2,10 @@ FROM alpine:3.21
 
 ENV OS_IDENTIFIER=musllinux_1_2
 
-RUN apk update && apk add --no-cache \
+COPY --chmod=755 retry.sh /usr/local/bin/retry
+
+# retry repeats commands that access flaky distro mirrors or download from GitHub.
+RUN retry apk add --no-cache \
     autoconf \
     automake \
     bash \
