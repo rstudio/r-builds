@@ -46,7 +46,7 @@ services:
     platform: ${PLATFORM_ARCH}
   centos-8:
     image: rockylinux:8
-    command: /r-builds/test/test-yum.sh
+    command: /r-builds/test/test-dnf.sh
     environment:
       - OS_IDENTIFIER=centos-8
       - R_VERSION=${R_VERSION}
@@ -131,7 +131,7 @@ services:
     platform: ${PLATFORM_ARCH}
   rhel-9:
     image: rockylinux:9
-    command: /r-builds/test/test-yum.sh
+    command: /r-builds/test/test-dnf.sh
     environment:
       - OS_IDENTIFIER=rhel-9
       - R_VERSION=${R_VERSION}
@@ -140,7 +140,7 @@ services:
     platform: ${PLATFORM_ARCH}
   rhel-10:
     image: rockylinux/rockylinux:10
-    command: /r-builds/test/test-yum.sh
+    command: /r-builds/test/test-dnf.sh
     environment:
       - OS_IDENTIFIER=rhel-10
       - R_VERSION=${R_VERSION}
@@ -167,7 +167,7 @@ services:
     platform: ${PLATFORM_ARCH}
   fedora-43:
     image: fedora:43
-    command: /r-builds/test/test-yum.sh
+    command: /r-builds/test/test-dnf.sh
     environment:
       - OS_IDENTIFIER=fedora-43
       - R_VERSION=${R_VERSION}
@@ -176,7 +176,7 @@ services:
     platform: ${PLATFORM_ARCH}
   fedora-44:
     image: fedora:44
-    command: /r-builds/test/test-yum.sh
+    command: /r-builds/test/test-dnf.sh
     environment:
       - OS_IDENTIFIER=fedora-44
       - R_VERSION=${R_VERSION}
@@ -185,7 +185,7 @@ services:
     platform: ${PLATFORM_ARCH}
   fedora-45:
     image: fedora:45
-    command: /r-builds/test/test-yum.sh
+    command: /r-builds/test/test-dnf.sh
     environment:
       - OS_IDENTIFIER=fedora-45
       - R_VERSION=${R_VERSION}

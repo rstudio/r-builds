@@ -5,7 +5,7 @@
 # detection / name / URL-building logic. No network calls or installs happen,
 # so the tests run anywhere (including CI runners without an arm64 host). The
 # end-to-end install path is covered separately by test/test-apt.sh,
-# test/test-yum.sh, and test/test-zypper.sh under Docker.
+# test/test-dnf.sh, and test/test-zypper.sh under Docker.
 
 set -u
 

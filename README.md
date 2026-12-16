@@ -142,7 +142,7 @@ curl -O https://cdn.posit.co/r/rhel-10/pkgs/R-${R_VERSION}-1-1.$(arch).rpm
 
 Then install the package:
 ```bash
-sudo yum install R-${R_VERSION}-1-1.$(arch).rpm
+sudo dnf install R-${R_VERSION}-1-1.$(arch).rpm
 ```
 
 #### SUSE Linux
@@ -657,6 +657,20 @@ which is the single source of truth the `cloudsmith-publish` job reads:
 unclassified, so this can't silently drift out of sync.
 
 Once you've followed the steps above, submit a pull request.
+
+## Removing a platform
+
+- Remove the platform from the build matrix configuration and the build and test
+  Compose files. Remove its Dockerfile, package script, platform-specific patches,
+  and README entries.
+- A removal stops builds for new R versions on that platform. See the
+  [CDN availability policy](#supported-platforms) and the
+  [Cloudsmith retention policy](#cloudsmith-publishing) for existing builds.
+- Keep `install.sh` unchanged when removing a platform. The script lets users on
+  end-of-life distributions install R versions already built for them.
+- Amazon Linux 2 had no official build support. `install.sh` uses the RHEL 7
+  (`centos-7`) binaries for Amazon Linux 2. Amazon Linux 2 reached end of support
+  on June 30, 2026.
 
 ## R builds tarballs
 
