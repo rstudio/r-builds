@@ -90,11 +90,12 @@ def _compose_services(path='builder/docker-compose.yml'):
 
 
 def test_compose_distro_services_declare_package_version():
-    """Every distro platform's compose service must pass PACKAGE_VERSION through
-    to the package script. Without it, the script defaults to version 1 and the
-    daily devel/next Cloudsmith publishes collide with the existing package@1
-    every night (this is how ubuntu-2604 broke the nightly for weeks).
-    Portable platforms are exempt: they ship version-less tarballs/apk."""
+    """Every distro platform's Compose service passes PACKAGE_VERSION to the package script.
+
+    Without it, the script defaults to version 1.
+    Daily devel and next publishes then collide with the existing version 1 package in Cloudsmith.
+    Portable platforms are exempt because they ship versionless tarballs and APK packages.
+    """
     services = _compose_services()
     missing = []
     for platform in get_matrix.CLOUDSMITH_DISTROS:
@@ -109,3 +110,21 @@ def test_compose_distro_services_declare_package_version():
         f"Add '- PACKAGE_VERSION=${{PACKAGE_VERSION}}' to each service's "
         f"environment in builder/docker-compose.yml."
     )
+
+
+def test_distro_package_scripts_use_package_version():
+    """Every Cloudsmith distro's package script sets PKG_VERSION from PACKAGE_VERSION.
+
+    The script uses PKG_VERSION as the nFPM version so each daily build publishes a new version.
+    """
+    for platform in get_matrix.CLOUDSMITH_DISTROS:
+        path = f'builder/package.{platform}'
+        with open(path) as f:
+            lines = f.read().splitlines()
+        assert 'PKG_VERSION=${PACKAGE_VERSION:-1}' in lines, (
+            f"{path} must set PKG_VERSION from PACKAGE_VERSION."
+        )
+        versions = [line for line in lines if line.startswith('version:')]
+        assert versions == ['version: ${PKG_VERSION}'], (
+            f"{path} must set the nFPM version to ${{PKG_VERSION}}."
+        )
