@@ -2,11 +2,15 @@ FROM rockylinux/rockylinux:10
 
 ENV OS_IDENTIFIER=rhel-10
 
-RUN dnf -y upgrade \
-    && dnf -y install dnf-plugins-core \
+COPY --chmod=755 retry.sh /usr/local/bin/retry
+
+# retry repeats commands that access flaky distro mirrors or download from GitHub.
+# With --refresh, DNF fetches fresh metadata on each attempt to avoid reusing metadata from a failed mirror.
+RUN retry dnf --refresh -y upgrade \
+    && retry dnf --refresh -y install dnf-plugins-core \
     && dnf config-manager --set-enabled crb \
-    && dnf install -y epel-release \
-    && dnf -y install \
+    && retry dnf --refresh install -y epel-release \
+    && retry dnf --refresh -y install \
     autoconf \
     automake \
     bzip2-devel \
@@ -46,8 +50,8 @@ RUN dnf -y upgrade \
     && dnf clean all
 
 ARG NFPM_VERSION=2.43.0
-RUN curl -LO "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm-${NFPM_VERSION}-1.$(arch).rpm" && \
-    dnf install -y "nfpm-${NFPM_VERSION}-1.$(arch).rpm" && \
+RUN retry curl -fLO "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm-${NFPM_VERSION}-1.$(arch).rpm" && \
+    retry dnf --refresh install -y "nfpm-${NFPM_VERSION}-1.$(arch).rpm" && \
     rm "nfpm-${NFPM_VERSION}-1.$(arch).rpm"
 
 RUN chmod 0777 /opt

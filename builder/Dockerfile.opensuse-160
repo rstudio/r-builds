@@ -2,12 +2,20 @@ FROM opensuse/leap:16.0
 
 ENV OS_IDENTIFIER=opensuse-160
 
+COPY --chmod=755 retry.sh /usr/local/bin/retry
+
 # Most of these packages, and also the configure options that follow were determined
 # by reviewing "R-base.spec" from the following OpenSUSE RPM:
 # https://download.opensuse.org/repositories/devel:/languages:/R:/released/openSUSE_Leap_42.3/src/R-base-3.5.3-103.1.src.rpm
 
-RUN zypper --non-interactive update
-RUN zypper --non-interactive --gpg-auto-import-keys -n install \
+RUN sed -i 's/^# *download.connect_timeout = .*/download.connect_timeout = 3/' /etc/zypp/zypp.conf && \
+    grep -q '^download.connect_timeout = 3$' /etc/zypp/zypp.conf
+
+# retry repeats commands that access flaky distro mirrors or download from GitHub.
+# Each retry forces a zypper refresh to fetch fresh metadata and avoid reusing
+# metadata from a failed mirror.
+RUN retry sh -c 'zypper -n refresh --force && zypper --non-interactive update'
+RUN retry sh -c 'zypper -n --gpg-auto-import-keys refresh --force && zypper --non-interactive --gpg-auto-import-keys -n install \
     bzip2 \
     cairo-devel \
     curl \
@@ -59,12 +67,12 @@ RUN zypper --non-interactive --gpg-auto-import-keys -n install \
     libXss-devel \
     xz-devel \
     zip \
-    zlib-devel \
+    zlib-devel' \
     && zypper clean
 
 RUN if [ "$(arch)" == "aarch64" ]; then echo arm64; else echo amd64; fi > /tmp/arch
 
-RUN curl -LO "https://github.com/goreleaser/nfpm/releases/download/v2.18.1/nfpm_$(cat /tmp/arch).rpm" && \
+RUN retry curl -fLO "https://github.com/goreleaser/nfpm/releases/download/v2.18.1/nfpm_$(cat /tmp/arch).rpm" && \
     zypper --non-interactive --no-gpg-checks install "nfpm_$(cat /tmp/arch).rpm" && \
     rm "nfpm_$(cat /tmp/arch).rpm"
 
