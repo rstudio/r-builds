@@ -18,9 +18,13 @@ if grep -q '^LIBS *=.*[-]lzstd' ${R_INSTALL_PATH}/lib/R/etc/Makeconf; then
     zstd_libs='- libzstd-dev'
 fi
 
+# Cloudsmith builds supply PACKAGE_VERSION to publish distinct package versions.
+# The package version defaults to 1 when PACKAGE_VERSION is unset or empty.
+PKG_VERSION=${PACKAGE_VERSION:-1}
+
 cat <<EOF > /tmp/nfpm.yml
 name: r-${R_VERSION}
-version: 1
+version: ${PKG_VERSION}
 version_schema: none
 section: universe/math
 priority: optional
