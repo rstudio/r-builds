@@ -2,16 +2,18 @@
 set -ex
 
 SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# retry repeats commands that access flaky distro mirrors.
+RETRY="${SCRIPT_DIR}/../builder/retry.sh"
 
 # Install quick install script prerequisites
 if ! command -v curl > /dev/null 2>&1; then
-    dnf install -y curl
+    "$RETRY" dnf --refresh install -y curl
 fi
 
 # Run the quick install script. Use a locally built file if present, otherwise from the CDN.
 tmpdir=$(mktemp -d)
 cp -r "${SCRIPT_DIR}/../builder/integration/tmp/${OS_IDENTIFIER}/." "$tmpdir" > /dev/null 2>&1 || true
-(cd "$tmpdir" && SCRIPT_ACTION=install R_VERSION="${R_VERSION}" RUN_UNATTENDED=1 "${SCRIPT_DIR}/../install.sh")
+(cd "$tmpdir" && SCRIPT_ACTION=install R_VERSION="${R_VERSION}" RUN_UNATTENDED=1 "$RETRY" "${SCRIPT_DIR}/../install.sh")
 
 # Show rpm info
 rpm -qi "R-${R_VERSION}"

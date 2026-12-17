@@ -1,5 +1,5 @@
 #!/bin/sh
-# Retry commands that reach flaky distro mirrors or external services such as GitHub during image builds.
+# Retry commands that reach flaky distro mirrors or external services such as GitHub during image builds and tests.
 # Use retry <command> [args...] or retry sh -c '...' for a compound command.
 # Try up to four times with waits of 10, 20 and 40 seconds between failed attempts.
 # Exit with the status of the last attempt.

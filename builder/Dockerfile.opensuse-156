@@ -44,7 +44,7 @@ RUN retry sh -c 'zypper -n --gpg-auto-import-keys refresh --force && zypper --no
     libcurl-devel \
     # Like openSUSE/SLES 15.5, SUSE 15.6 ships with both ICU 65 (libicu-devel)
     # and a later version; unlike 15.5, the later version is ICU 73
-    # (libicu73_2-devel). Prefer ICU 73 because the devel packages can't
+    # (libicu73_2-devel). Prefer ICU 73 because the devel packages cannot
     # coexist, and zypper resolves libicu-devel to libicu73_2-devel when
     # installing RPMs.
     libicu73_2-devel \
